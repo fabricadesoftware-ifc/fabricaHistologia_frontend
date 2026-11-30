@@ -87,7 +87,9 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url))
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // plugin Pinia do OpenReplay: só as mensagens, não o tracker inteiro (ver o arquivo)
+      '@openreplay/tracker': fileURLToPath(new URL('./src/plugins/openreplayMensagens.js', import.meta.url))
     }
   }
 })
