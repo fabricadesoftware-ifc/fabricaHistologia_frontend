@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { defineStore } from 'pinia'
 import AuthService from '../../services/auth/auth'
 import router from '@/router'
@@ -19,6 +19,9 @@ export const useAuthStore = defineStore('auth', () => {
   const email = computed(() => (active.value.user ? active.value.user.email : ''))
   const activeUser = computed(() => active.value.active)
   const userInfo = computed(() => active.value.user)
+
+  // métricas: manda o id do usuário logado para o Matomo e o OpenReplay (null no logout)
+  watch(() => active.value.user?.id, (id) => window.__metricasUsuario?.(id || null), { immediate: true })
 
   const syncSessionFlags = () => {
     const verified = !!active.value.user?.is_verified

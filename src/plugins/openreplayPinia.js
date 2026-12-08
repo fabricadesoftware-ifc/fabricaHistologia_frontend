@@ -1,0 +1,63 @@
+/**
+ * Estado dos stores Pinia nas gravações do OpenReplay (https://sessoes.fabricadesoftware.ifc.edu.br).
+ *
+ * O tracker vem do snippet do index.html (window.OpenReplay, só em produção). Este plugin só liga
+ * cada store nele quando o tracker termina de carregar: cada action vira um evento na aba "State"
+ * da gravação, com o estado do store naquele momento.
+ *
+ * Token e senha NUNCA saem do navegador: qualquer chave com esse nome (ou valor com cara de JWT)
+ * vira "[oculto]". O resto (nome, e-mail, ids, listas) vai, para dar pra reproduzir o erro do usuário.
+ *
+ * A versão de @openreplay/tracker no package.json tem que ser a mesma do s.js servido no sessoes.
+ */
+import trackerVuex from '@openreplay/tracker-vuex'
+
+const SENSIVEL = /(token|passwords?\d*|senha\d*|secret|jwt|authorization|cookie)$|^(access|refresh)$/i
+const JWT = /^(Bearer\s+)?eyJ[\w-]+\.[\w-]+\.[\w-]*$/
+
+function limpar (valor, profundidade = 0) {
+  if (typeof valor === 'string') return JWT.test(valor) ? '[oculto]' : valor
+  if (!valor || typeof valor !== 'object') return valor
+  if (profundidade > 8) return '[...]'
+  if (Array.isArray(valor)) return valor.map(item => limpar(item, profundidade + 1))
+  const saida = {}
+  for (const [chave, item] of Object.entries(valor)) {
+    saida[chave] = SENSIVEL.test(chave) ? '[oculto]' : limpar(item, profundidade + 1)
+  }
+  return saida
+}
+
+const pendentes = []
+let ligar = null
+let espera
+
+function tentarLigar () {
+  if (!ligar) {
+    const tracker = window.OpenReplay
+    // antes do s.js carregar, window.OpenReplay é a fila do snippet (um array)
+    if (!tracker || Array.isArray(tracker) || typeof tracker.use !== 'function') return false
+    ligar = tracker.use(trackerVuex({
+      transformer: estado => limpar(estado),
+      mutationTransformer: acao => ({ type: acao.type, payload: limpar(acao.payload) }),
+    }))
+  }
+  for (const store of pendentes.splice(0)) {
+    const plugin = ligar(store.$id)
+    if (typeof plugin === 'function') plugin(store)
+  }
+  return true
+}
+
+export function openReplayPinia ({ store }) {
+  // fora de produção o snippet não cria window.OpenReplay: não faz nada
+  if (typeof window === 'undefined' || !window.OpenReplay) return
+  pendentes.push(store)
+  if (tentarLigar() || espera !== undefined) return
+  let tentativas = 0
+  espera = window.setInterval(() => {
+    if (tentarLigar() || ++tentativas > 60) {
+      window.clearInterval(espera)
+      espera = undefined
+    }
+  }, 1000)
+}
