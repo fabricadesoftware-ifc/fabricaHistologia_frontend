@@ -47,7 +47,7 @@ const submitEmail = async () => {
 
   try {
     await authService.forgetPassword(form.email)
-    successMessage.value = 'Código enviado para seu email. Verifique sua caixa de entrada.'
+    successMessage.value = 'Verifique sua caixa de entrada.'
     step.value = 'code'
   } catch (error) {
     errorMessage.value =
@@ -167,17 +167,19 @@ const goBack = () => {
       <div v-if="step === 'code'">
         <h1 class="text-2xl font-semibold text-slate-800">Código de Recuperação</h1>
         <p class="text-sm text-slate-500 mt-1">
-          Digite o código de 4 dígitos que foi enviado para {{ form.email }}
+          Se {{ form.email }} tiver conta, enviamos um código de 8 dígitos, válido por 15 minutos.
         </p>
 
         <form class="mt-6 flex flex-col gap-4" @submit.prevent="submitCode">
           <label class="flex flex-col gap-2 text-sm text-slate-700">
             Código
             <input
-              v-model="form.code"
+              v-model.trim="form.code"
               type="text"
-              placeholder="0000"
-              maxlength="4"
+              placeholder="00000000"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="8"
               class="h-11 border border-slate-300 rounded-lg px-3 focus:outline-none focus:ring-2 focus:ring-slate-300 text-center text-lg tracking-widest"
             />
           </label>
